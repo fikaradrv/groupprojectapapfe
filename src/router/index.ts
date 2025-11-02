@@ -30,6 +30,21 @@ const router = createRouter({
       component: () => import('../views/insuranceplan/UpdateInsurancePlanView.vue'),
     },
     {
+      path: '/policies',
+      name: 'policies',
+      component: () => import('../views/policy/PolicyView.vue'),
+    },
+    {
+      path: '/policies/create',
+      name: 'create-policy',
+      component: () => import('../views/policy/CreatePolicyView.vue'),
+    },
+    {
+      path: '/policies/:id',
+      name: 'detail-policy',
+      component: () => import('@/views/policy/DetailPolicyView.vue'),
+    },
+    {
       path: '/about',
       name: 'about',
       // route level code-splitting

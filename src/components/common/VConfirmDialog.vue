@@ -9,6 +9,7 @@ interface Props {
   confirmText?: string
   cancelText?: string
   confirmVariant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost'
+  iconType?: 'delete' | 'payment' | 'warning' | 'info'
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -16,7 +17,8 @@ const props = withDefaults(defineProps<Props>(), {
   message: 'Are you sure you want to proceed?',
   confirmText: 'Confirm',
   cancelText: 'Cancel',
-  confirmVariant: 'danger'
+  confirmVariant: 'danger',
+  iconType: 'delete'
 })
 
 const emit = defineEmits<{
@@ -89,8 +91,59 @@ onUnmounted(() => {
           >
             <!-- Icon -->
             <div class="flex justify-center mb-4">
-              <div class="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center">
+              <div
+                :class="[
+                  'w-16 h-16 rounded-full flex items-center justify-center',
+                  props.iconType === 'payment' ? 'bg-green-100' : 
+                  props.iconType === 'warning' ? 'bg-yellow-100' :
+                  props.iconType === 'info' ? 'bg-blue-100' :
+                  'bg-red-100'
+                ]"
+              >
                 <svg
+                  v-if="props.iconType === 'payment'"
+                  class="w-8 h-8 text-green-600"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
+                  />
+                </svg>
+                <svg
+                  v-else-if="props.iconType === 'warning'"
+                  class="w-8 h-8 text-yellow-600"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  />
+                </svg>
+                <svg
+                  v-else-if="props.iconType === 'info'"
+                  class="w-8 h-8 text-blue-600"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+                <svg
+                  v-else
                   class="w-8 h-8 text-red-600"
                   fill="none"
                   stroke="currentColor"
@@ -112,9 +165,14 @@ onUnmounted(() => {
             </h3>
 
             <!-- Message -->
-            <p class="text-gray-600 text-center mb-6">
+            <p v-if="message" class="text-gray-600 text-center mb-6">
               {{ message }}
             </p>
+            
+            <!-- Custom Content Slot -->
+            <div class="mb-6">
+              <slot />
+            </div>
 
             <!-- Action Buttons -->
             <div class="flex items-center justify-center gap-3">

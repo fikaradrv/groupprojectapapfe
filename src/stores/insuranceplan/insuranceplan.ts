@@ -186,6 +186,28 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
       }
     },
 
+    // Get insurance plans by service
+    async fetchInsurancePlansByService(service: string) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await axios.get<CommonResponseInterface<InsurancePlan[]>>(
+          `${API_BASE_URL}/insuranceplans/service/${service}`
+        )
+        if (response.data.status === 200) {
+          return response.data.data || []
+        } else {
+          this.error = response.data.message
+          return []
+        }
+      } catch (err: any) {
+        this.error = err.response?.data?.message || err.message || 'Failed to fetch insurance plans by service'
+        return []
+      } finally {
+        this.loading = false
+      }
+    },
+
     // Reset store
     reset() {
       this.insurancePlans = []

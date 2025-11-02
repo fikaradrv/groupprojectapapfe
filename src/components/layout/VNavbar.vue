@@ -19,7 +19,7 @@ const getLinkClass = (path: string) =>
         <RouterLink to="/insuranceplans" :class="getLinkClass('/insuranceplans')" @click.prevent>
           Insurance Plan
         </RouterLink>
-        <RouterLink to="/" :class="getLinkClass('/policy')" @click.prevent>
+        <RouterLink to="/policies" :class="getLinkClass('/policies')" @click.prevent>
           Policy
         </RouterLink>
         <RouterLink to="/" :class="getLinkClass('/claim')" @click.prevent>
