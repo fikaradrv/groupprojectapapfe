@@ -3,19 +3,23 @@ import { onMounted, computed, ref } from 'vue'
 import VCard from '@/components/common/VCard.vue'
 import { useInsurancePlanStore } from '@/stores/insuranceplan/insuranceplan'
 import { usePolicyStore } from '@/stores/policy/policy'
+import { useClaimStore } from '@/stores/claim/claim'
 
 const insurancePlanStore = useInsurancePlanStore()
 const policyStore = usePolicyStore()
+const claimStore = useClaimStore()
 
 // Computed untuk count insurance plan
 const insurancePlanCount = computed(() => insurancePlanStore.count)
 
 // State untuk policy count
 const policyCount = ref(0)
+const claimCount = ref(0)
 
 onMounted(async () => {
   await insurancePlanStore.fetchInsurancePlanCount()
   policyCount.value = await policyStore.fetchPolicyCount()
+  claimCount.value = await claimStore.fetchClaimCount()
 })
 </script>
 
@@ -74,7 +78,7 @@ onMounted(async () => {
             <!-- Claim Card -->
             <VCard
               title="Claim"
-              value="0"
+              :value="claimCount"
               description="Total claims submitted"
               icon-color="red"
             >

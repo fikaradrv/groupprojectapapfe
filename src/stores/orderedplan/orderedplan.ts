@@ -15,9 +15,32 @@ export const useOrderedPlanStore = defineStore('orderedplan', {
   }),
 
   actions: {
-    // Note: OrderedPlan is typically fetched through Policy
-    // This store can be used if there's a direct endpoint for OrderedPlan in the future
-    // For now, OrderedPlans are accessed via Policy.orderedPlans
+    // Get ordered plan by id
+    async fetchOrderedPlanById(id: string) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await axios.get<CommonResponseInterface<OrderedPlan>>(
+          `${API_BASE_URL}/orderedplans/${id}`
+        )
+        if (response.data.status === 200) {
+          this.orderedPlan = response.data.data || null
+        } else if (response.data.status === 404) {
+          this.error = 'Ordered plan not found'
+          this.orderedPlan = null
+          toast.warning('Ordered plan tidak ditemukan')
+        } else {
+          this.error = response.data.message
+          this.orderedPlan = null
+        }
+      } catch (err: any) {
+        this.error = err.response?.data?.message || err.message || 'Failed to fetch ordered plan'
+        this.orderedPlan = null
+        toast.error(`Error saat memuat ordered plan: ${this.error}`)
+      } finally {
+        this.loading = false
+      }
+    },
 
     // Reset store
     reset() {

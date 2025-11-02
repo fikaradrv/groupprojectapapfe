@@ -76,6 +76,9 @@ const formatStatus = (status: string) => {
 // Check if policy is paid
 const isPaid = computed(() => policy.value?.status === 'PAID')
 
+// Check if policy is expired
+const isExpired = computed(() => policy.value?.status === 'EXPIRED')
+
 // Handle Pay button click
 const handlePayClick = () => {
   if (!policy.value) return
@@ -174,7 +177,7 @@ onMounted(async () => {
           <p class="text-gray-600">Policy ID: {{ policyId }}</p>
         </div>
         <VButton
-          v-if="policy && !isPaid"
+          v-if="policy && !isPaid && !isExpired"
           variant="primary"
           size="md"
           class="bg-green-600 hover:bg-green-700 text-white"
@@ -191,6 +194,15 @@ onMounted(async () => {
           class="bg-gray-200 text-gray-500 cursor-not-allowed"
         >
           Already Paid
+        </VButton>
+        <VButton
+          v-else-if="policy && isExpired"
+          variant="outline"
+          size="md"
+          disabled
+          class="bg-red-200 text-red-600 cursor-not-allowed"
+        >
+          Expired
         </VButton>
       </div>
 
@@ -272,6 +284,8 @@ onMounted(async () => {
                   'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium',
                   isPaid 
                     ? 'bg-green-400 text-white' 
+                    : isExpired
+                    ? 'bg-red-100 text-red-700'
                     : 'bg-yellow-100 text-gray-800'
                 ]"
               >

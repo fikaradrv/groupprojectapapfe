@@ -45,6 +45,26 @@ const router = createRouter({
       component: () => import('@/views/policy/DetailPolicyView.vue'),
     },
     {
+      path: '/orderedplans/:id',
+      name: 'detail-orderedplan',
+      component: () => import('../views/orderedplan/DetailOrderedPlanView.vue'),
+    },
+    {
+      path: '/claims',
+      name: 'claims',
+      component: () => import('../views/claim/ClaimView.vue'),
+    },
+    {
+      path: '/claims/create',
+      name: 'create-claim',
+      component: () => import('../views/claim/CreateClaimView.vue'),
+    },
+    {
+      path: '/claims/:id/process',
+      name: 'process-claim',
+      component: () => import('../views/claim/ProcessClaimView.vue'),
+    },
+    {
       path: '/about',
       name: 'about',
       // route level code-splitting
