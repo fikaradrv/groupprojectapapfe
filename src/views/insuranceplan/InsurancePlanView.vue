@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, h } from 'vue'
+import { computed, ref, onMounted, watch, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVueTable, getCoreRowModel, getPaginationRowModel, getFilteredRowModel, getSortedRowModel } from '@tanstack/vue-table'
 import type { ColumnDef } from '@tanstack/vue-table'
@@ -15,6 +15,7 @@ const router = useRouter()
 const insurancePlanStore = useInsurancePlanStore()
 
 const searchQuery = ref('')
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
 // Format currency Rupiah
 const formatRupiah = (amount: number) => {
@@ -128,19 +129,19 @@ const columns = computed<ColumnDef<InsurancePlan>[]>(() => [
   },
 ])
 
-// Filtered data based on search
-const filteredData = computed(() => {
-  if (!searchQuery.value.trim()) {
-    return insurancePlanStore.insurancePlans
+// Watch search query and fetch from backend
+watch(searchQuery, (newValue) => {
+  if (searchTimeout) {
+    clearTimeout(searchTimeout)
   }
-  const query = searchQuery.value.toLowerCase()
-  return insurancePlanStore.insurancePlans.filter(plan => 
-    plan.id.toLowerCase().includes(query) ||
-    plan.providerId.toLowerCase().includes(query) ||
-    plan.planName.toLowerCase().includes(query) ||
-    formatServices(plan.applicableService).toLowerCase().includes(query)
-  )
+  searchTimeout = setTimeout(() => {
+    const searchTerm = newValue.trim() || undefined
+    insurancePlanStore.fetchAllInsurancePlans(searchTerm)
+  }, 500) // Debounce 500ms
 })
+
+// Use store data directly (no client-side filtering)
+const filteredData = computed(() => insurancePlanStore.insurancePlans)
 
 // Reference to VDataTable component
 const dataTableRef = ref<any>(null)

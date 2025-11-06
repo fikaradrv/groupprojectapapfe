@@ -17,12 +17,14 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
 
   actions: {
     // Get all insurance plans
-    async fetchAllInsurancePlans() {
+    async fetchAllInsurancePlans(search?: string) {
       this.loading = true
       this.error = null
       try {
+        const params = search ? { search } : {}
         const response = await axios.get<CommonResponseInterface<InsurancePlan[]>>(
-          `${API_BASE_URL}/insuranceplans`
+          `${API_BASE_URL}/insuranceplans`,
+          { params }
         )
         if (response.data.status === 200) {
           this.insurancePlans = response.data.data || []

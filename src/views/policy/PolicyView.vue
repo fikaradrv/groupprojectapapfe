@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, h } from 'vue'
+import { computed, ref, onMounted, watch, h } from 'vue'
 import { useRouter } from 'vue-router'
 import type { ColumnDef } from '@tanstack/vue-table'
 import VDataTable from '@/components/common/VDataTable.vue'
@@ -12,6 +12,7 @@ import { ServiceEnum } from '@/interfaces/insuranceplan.interface'
 const router = useRouter()
 const policyStore = usePolicyStore()
 const searchQuery = ref('')
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
 // Format currency Rupiah dengan format khusus (Rp X.XXX.XXX,XX)
 const formatRupiah = (amount: number) => {
@@ -129,19 +130,19 @@ const columns = computed<ColumnDef<Policy>[]>(() => [
   },
 ])
 
-// Filtered data based on search
-const filteredData = computed(() => {
-  if (!searchQuery.value.trim()) {
-    return policyStore.policies
+// Watch search query and fetch from backend
+watch(searchQuery, (newValue) => {
+  if (searchTimeout) {
+    clearTimeout(searchTimeout)
   }
-  const query = searchQuery.value.toLowerCase()
-  return policyStore.policies.filter(policy => 
-    policy.id.toLowerCase().includes(query) ||
-    policy.userId.toLowerCase().includes(query) ||
-    formatService(policy.service).toLowerCase().includes(query) ||
-    formatStatus(policy.status).toLowerCase().includes(query)
-  )
+  searchTimeout = setTimeout(() => {
+    const searchTerm = newValue.trim() || undefined
+    policyStore.fetchAllPolicies(searchTerm)
+  }, 500) // Debounce 500ms
 })
+
+// Use store data directly (no client-side filtering)
+const filteredData = computed(() => policyStore.policies)
 
 // Reference to VDataTable component
 const dataTableRef = ref<any>(null)

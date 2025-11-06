@@ -16,12 +16,14 @@ export const usePolicyStore = defineStore('policy', {
 
   actions: {
     // Get all policies
-    async fetchAllPolicies() {
+    async fetchAllPolicies(search?: string) {
       this.loading = true
       this.error = null
       try {
+        const params = search ? { search } : {}
         const response = await axios.get<CommonResponseInterface<Policy[]>>(
-          `${API_BASE_URL}/policies`
+          `${API_BASE_URL}/policies`,
+          { params }
         )
         if (response.data.status === 200) {
           this.policies = response.data.data || []

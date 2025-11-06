@@ -116,13 +116,19 @@ const hasAcceptedClaim = computed(() => {
 })
 
 // Check if can create new claim (no active claim and no accepted claim)
+const isPaid = computed(() => orderedPlan.value?.status?.toUpperCase() === 'PAID')
 const canCreateClaim = computed(() => {
-  return !hasActiveClaim.value && !hasAcceptedClaim.value
+  return isPaid.value && !hasActiveClaim.value && !hasAcceptedClaim.value
 })
 
 // Check if ordered plan is expired
 const isExpired = computed(() => {
   return orderedPlan.value?.status?.toUpperCase() === 'EXPIRED'
+})
+
+// Check if ordered plan is rejected (after 3 rejects)
+const isRejected = computed(() => {
+  return orderedPlan.value?.status?.toUpperCase() === 'REJECTED'
 })
 
 // Handle Claim button click
@@ -256,6 +262,15 @@ watch(() => route.params.id, async (newId) => {
           Expired
         </VButton>
         <VButton
+          v-else-if="orderedPlan && isRejected"
+          variant="outline"
+          size="md"
+          disabled
+          class="bg-red-100 text-red-700 cursor-not-allowed"
+        >
+          Rejected
+        </VButton>
+        <VButton
           v-else-if="orderedPlan && hasAcceptedClaim"
           variant="outline"
           size="md"
@@ -272,6 +287,15 @@ watch(() => route.params.id, async (newId) => {
           class="bg-blue-200 text-blue-600 cursor-not-allowed"
         >
           Claim in Review
+        </VButton>
+        <VButton
+          v-else-if="orderedPlan && !isPaid"
+          variant="outline"
+          size="md"
+          disabled
+          class="bg-gray-200 text-gray-600 cursor-not-allowed"
+        >
+          Not Paid
         </VButton>
       </div>
 
