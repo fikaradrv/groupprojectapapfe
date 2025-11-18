@@ -4,7 +4,7 @@ import { toast } from 'vue-sonner'
 import type { InsurancePlan, InsurancePlanRequest } from '@/interfaces/insuranceplan.interface'
 import type { CommonResponseInterface } from '@/interfaces/common.response.interface'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
 export const useInsurancePlanStore = defineStore('insuranceplan', {
   state: () => ({
