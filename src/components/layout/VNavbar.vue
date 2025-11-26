@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { RouterLink, useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth/auth.store'
 
 const route = useRoute()
+const authStore = useAuthStore()
 
 const getLinkClass = (path: string) => 
   route.path === path 
     ? 'text-blue-500 font-medium' 
     : 'text-gray-700 hover:text-blue-500 transition-colors duration-200'
+
+const handleLogout = async () => {
+  await authStore.logoutAndRedirect()
+}
 </script>
 
 <template>
@@ -29,6 +35,17 @@ const getLinkClass = (path: string) =>
           Statistics
         </RouterLink>
       </nav>
+      <div class="flex items-center gap-4">
+        <span v-if="authStore.user" class="text-sm text-gray-600">
+          Hi, <span class="font-semibold">{{ authStore.user.name || authStore.user.username }}</span>
+        </span>
+        <button
+          class="px-4 py-2 rounded-lg border border-red-500 text-red-500 hover:bg-red-500 hover:text-white transition-colors text-sm font-medium"
+          @click="handleLogout"
+        >
+          Logout
+        </button>
+      </div>
     </div>
   </header>
 </template>

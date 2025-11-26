@@ -1,10 +1,8 @@
 import { defineStore } from 'pinia'
-import axios from 'axios'
+import apiClient from '@/lib/axios'
 import { toast } from 'vue-sonner'
 import type { InsurancePlan, InsurancePlanRequest } from '@/interfaces/insuranceplan.interface'
 import type { CommonResponseInterface } from '@/interfaces/common.response.interface'
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
 export const useInsurancePlanStore = defineStore('insuranceplan', {
   state: () => ({
@@ -22,8 +20,8 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
       this.error = null
       try {
         const params = search ? { search } : {}
-        const response = await axios.get<CommonResponseInterface<InsurancePlan[]>>(
-          `${API_BASE_URL}/insuranceplans`,
+        const response = await apiClient.get<CommonResponseInterface<InsurancePlan[]>>(
+          '/insuranceplans',
           { params }
         )
         if (response.data.status === 200) {
@@ -49,8 +47,8 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get<CommonResponseInterface<InsurancePlan>>(
-          `${API_BASE_URL}/insuranceplans/${id}`
+        const response = await apiClient.get<CommonResponseInterface<InsurancePlan>>(
+          `/insuranceplans/${id}`
         )
         if (response.data.status === 200) {
           this.insurancePlan = response.data.data || null
@@ -70,8 +68,8 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.post<CommonResponseInterface<InsurancePlan>>(
-          `${API_BASE_URL}/insuranceplans/create`,
+        const response = await apiClient.post<CommonResponseInterface<InsurancePlan>>(
+          '/insuranceplans/create',
           request
         )
         if (response.data.status === 201 || response.status === 200) {
@@ -105,8 +103,8 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.put<CommonResponseInterface<InsurancePlan>>(
-          `${API_BASE_URL}/insuranceplans/update`,
+        const response = await apiClient.put<CommonResponseInterface<InsurancePlan>>(
+          '/insuranceplans/update',
           request
         )
         if (response.data.status === 200) {
@@ -140,8 +138,8 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.delete<CommonResponseInterface<boolean>>(
-          `${API_BASE_URL}/insuranceplans/delete`,
+        const response = await apiClient.delete<CommonResponseInterface<boolean>>(
+          '/insuranceplans/delete',
           {
             data: { id }
           }
@@ -172,8 +170,8 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get<CommonResponseInterface<number>>(
-          `${API_BASE_URL}/insuranceplans/count`
+        const response = await apiClient.get<CommonResponseInterface<number>>(
+          '/insuranceplans/count'
         )
         if (response.data.status === 200) {
           this.count = response.data.data || 0
@@ -193,8 +191,8 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get<CommonResponseInterface<InsurancePlan[]>>(
-          `${API_BASE_URL}/insuranceplans/service/${service}`
+        const response = await apiClient.get<CommonResponseInterface<InsurancePlan[]>>(
+          `/insuranceplans/service/${service}`
         )
         if (response.data.status === 200) {
           return response.data.data || []

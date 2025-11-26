@@ -1,10 +1,8 @@
 import { defineStore } from 'pinia'
-import axios from 'axios'
+import apiClient from '@/lib/axios'
 import { toast } from 'vue-sonner'
 import type { Policy, PolicyRequest, PayPolicyRequest } from '@/interfaces/policy.interface'
 import type { CommonResponseInterface } from '@/interfaces/common.response.interface'
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
 export const usePolicyStore = defineStore('policy', {
   state: () => ({
@@ -21,8 +19,8 @@ export const usePolicyStore = defineStore('policy', {
       this.error = null
       try {
         const params = search ? { search } : {}
-        const response = await axios.get<CommonResponseInterface<Policy[]>>(
-          `${API_BASE_URL}/policies`,
+        const response = await apiClient.get<CommonResponseInterface<Policy[]>>(
+          '/policies',
           { params }
         )
         if (response.data.status === 200) {
@@ -48,8 +46,8 @@ export const usePolicyStore = defineStore('policy', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get<CommonResponseInterface<Policy>>(
-          `${API_BASE_URL}/policies/${id}`
+        const response = await apiClient.get<CommonResponseInterface<Policy>>(
+          `/policies/${id}`
         )
         if (response.data.status === 200) {
           this.policy = response.data.data || null
@@ -69,8 +67,8 @@ export const usePolicyStore = defineStore('policy', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.post<CommonResponseInterface<Policy>>(
-          `${API_BASE_URL}/policies/create`,
+        const response = await apiClient.post<CommonResponseInterface<Policy>>(
+          '/policies/create',
           request
         )
         if (response.data.status === 201 || response.status === 200) {
@@ -100,8 +98,8 @@ export const usePolicyStore = defineStore('policy', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.post<CommonResponseInterface<Policy>>(
-          `${API_BASE_URL}/policies/pay`,
+        const response = await apiClient.post<CommonResponseInterface<Policy>>(
+          '/policies/pay',
           request
         )
         if (response.data.status === 200) {
@@ -135,8 +133,8 @@ export const usePolicyStore = defineStore('policy', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get<CommonResponseInterface<number>>(
-          `${API_BASE_URL}/policies/count`
+        const response = await apiClient.get<CommonResponseInterface<number>>(
+          '/policies/count'
         )
         if (response.data.status === 200) {
           return response.data.data || 0

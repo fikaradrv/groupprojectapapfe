@@ -1,10 +1,8 @@
 import { defineStore } from 'pinia'
-import axios from 'axios'
+import apiClient from '@/lib/axios'
 import { toast } from 'vue-sonner'
 import type { Claim, ClaimRequest, ProcessClaimRequest } from '@/interfaces/claim.interface'
 import type { CommonResponseInterface } from '@/interfaces/common.response.interface'
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
 export const useClaimStore = defineStore('claim', {
   state: () => ({
@@ -20,8 +18,8 @@ export const useClaimStore = defineStore('claim', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.post<CommonResponseInterface<Claim>>(
-          `${API_BASE_URL}/claims/create`,
+        const response = await apiClient.post<CommonResponseInterface<Claim>>(
+          '/claims/create',
           request
         )
         if (response.data.status === 201 || response.status === 200) {
@@ -49,8 +47,8 @@ export const useClaimStore = defineStore('claim', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.put<CommonResponseInterface<Claim>>(
-          `${API_BASE_URL}/claims/process`,
+        const response = await apiClient.put<CommonResponseInterface<Claim>>(
+          '/claims/process',
           request
         )
         if (response.data.status === 200) {
@@ -85,8 +83,8 @@ export const useClaimStore = defineStore('claim', {
         if (status) params.status = status
         if (insurancePlanId) params.insurancePlanId = insurancePlanId
 
-        const response = await axios.get<CommonResponseInterface<Claim[]>>(
-          `${API_BASE_URL}/claims`,
+        const response = await apiClient.get<CommonResponseInterface<Claim[]>>(
+          '/claims',
           { params }
         )
         if (response.data.status === 200) {
@@ -119,8 +117,8 @@ export const useClaimStore = defineStore('claim', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get<CommonResponseInterface<Claim>>(
-          `${API_BASE_URL}/claims/${id}`
+        const response = await apiClient.get<CommonResponseInterface<Claim>>(
+          `/claims/${id}`
         )
         if (response.data.status === 200) {
           this.claim = response.data.data || null
@@ -143,8 +141,8 @@ export const useClaimStore = defineStore('claim', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get<CommonResponseInterface<number>>(
-          `${API_BASE_URL}/claims/count`
+        const response = await apiClient.get<CommonResponseInterface<number>>(
+          '/claims/count'
         )
         if (response.data.status === 200) {
           return response.data.data || 0

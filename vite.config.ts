@@ -17,4 +17,7 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+  server: {
+    port: 5174 // Insurance FE port (different from ti-fe-2306245680 which is 5174)
+  }
 })

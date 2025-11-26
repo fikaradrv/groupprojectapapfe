@@ -1,10 +1,8 @@
 import { defineStore } from 'pinia'
-import axios from 'axios'
+import apiClient from '@/lib/axios'
 import { toast } from 'vue-sonner'
 import type { OrderedPlan } from '@/interfaces/orderedplan.interface'
 import type { CommonResponseInterface } from '@/interfaces/common.response.interface'
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
 export const useOrderedPlanStore = defineStore('orderedplan', {
   state: () => ({
@@ -20,8 +18,8 @@ export const useOrderedPlanStore = defineStore('orderedplan', {
       this.loading = true
       this.error = null
       try {
-        const response = await axios.get<CommonResponseInterface<OrderedPlan>>(
-          `${API_BASE_URL}/orderedplans/${id}`
+        const response = await apiClient.get<CommonResponseInterface<OrderedPlan>>(
+          `/orderedplans/${id}`
         )
         if (response.data.status === 200) {
           this.orderedPlan = response.data.data || null
