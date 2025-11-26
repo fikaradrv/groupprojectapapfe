@@ -19,9 +19,9 @@ const claimCount = ref(0)
 onMounted(async () => {
   // Fetch counts (user is already authenticated because route requires auth)
   try {
-    await insurancePlanStore.fetchInsurancePlanCount()
-    policyCount.value = await policyStore.fetchPolicyCount()
-    claimCount.value = await claimStore.fetchClaimCount()
+  await insurancePlanStore.fetchInsurancePlanCount()
+  policyCount.value = await policyStore.fetchPolicyCount()
+  claimCount.value = await claimStore.fetchClaimCount()
   } catch (error) {
     console.warn('Failed to fetch counts:', error)
     // Set default values if fetch fails

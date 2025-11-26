@@ -25,6 +25,30 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/topups',
+      name: 'topups',
+      component: () => import('../views/topup/TopUpListView.vue'),
+      meta: { requiresAuth: true, hideNavbar: true }
+    },
+    {
+      path: '/topups/create',
+      name: 'topups-create',
+      component: () => import('../views/topup/TopUpCreateView.vue'),
+      meta: { requiresAuth: true, hideNavbar: true }
+    },
+    {
+      path: '/payment-methods',
+      name: 'payment-methods',
+      component: () => import('../views/topup/PaymentMethodListView.vue'),
+      meta: { requiresAuth: true, hideNavbar: true }
+    },
+    {
+      path: '/payment-methods/create',
+      name: 'payment-methods-create',
+      component: () => import('../views/topup/PaymentMethodCreateView.vue'),
+      meta: { requiresAuth: true, hideNavbar: true }
+    },
+    {
       path: '/insuranceplans/create',
       name: 'create-insuranceplan',
       component: () => import('../views/insuranceplan/CreateInsurancePlanView.vue'),
