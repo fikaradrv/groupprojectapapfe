@@ -7,6 +7,7 @@ import type { PolicyRequest } from '@/interfaces/policy.interface'
 import type { InsurancePlan } from '@/interfaces/insuranceplan.interface'
 import { ServiceEnum } from '@/interfaces/insuranceplan.interface'
 import { useInsurancePlanStore } from '@/stores/insuranceplan/insuranceplan'
+import apiClient from '@/lib/axios'
 
 interface Props {
   mode?: 'create' | 'update'
@@ -27,7 +28,6 @@ const insurancePlanStore = useInsurancePlanStore()
 
 // Form state
 const bookingId = ref('')
-const userId = ref('')
 const service = ref<ServiceEnum | ''>('')
 const selectedInsurancePlanIds = ref<string[]>([])
 const insurancePlanOptions = ref<InsurancePlan[]>([])
@@ -36,13 +36,14 @@ const availableInsurancePlans = ref<InsurancePlan[]>([])
 // Validation errors
 const errors = ref<Record<string, string>>({})
 
-// Service options
-const serviceOptions = [
-  { value: ServiceEnum.FLIGHT, label: 'Flight' },
-  { value: ServiceEnum.ACCOMMODATION, label: 'Accommodation' },
-  { value: ServiceEnum.RENTALS, label: 'Rentals' },
-  { value: ServiceEnum.TOUR_PACKAGE, label: 'Tour Package' }
-]
+// Booking options (untuk dropdown booking yang pernah dibuat user)
+interface BookingOption {
+  id: string
+  label: string
+  service: ServiceEnum
+}
+
+const bookingOptions = ref<BookingOption[]>([])
 
 // Computed properties
 const isCreateMode = computed(() => props.mode === 'create')
@@ -57,11 +58,10 @@ const submitButtonText = computed(() => isCreateMode.value ? 'Create Policy' : '
 // Helper text for service
 const serviceHelperText = computed(() => {
   if (!service.value) {
-    return 'Select a service to see available insurance plans'
+    return 'Select a booking to see available insurance plans'
   }
   const count = availableInsurancePlans.value.length
-  const serviceLabel = serviceOptions.find(opt => opt.value === service.value)?.label || service.value
-  return `${count} insurance plan(s) available for ${serviceLabel}`
+  return `${count} insurance plan(s) available for ${service.value}`
 })
 
 // Watch service change to filter insurance plans
@@ -155,11 +155,7 @@ const validate = () => {
   errors.value = {}
   
   if (!bookingId.value.trim()) {
-    errors.value.bookingId = 'Booking ID is required'
-  }
-  
-  if (!userId.value.trim()) {
-    errors.value.userId = 'User ID is required'
+    errors.value.bookingId = 'Booking is required'
   }
   
   if (!service.value) {
@@ -193,7 +189,6 @@ const handleSubmit = () => {
   
   const formData: PolicyRequest = {
     bookingId: bookingId.value.trim(),
-    userId: userId.value.trim(),
     service: service.value as ServiceEnum,
     insurancePlanIds: validInsurancePlanIds
   }
@@ -208,17 +203,39 @@ const handleCancel = () => {
 
 // Initialize form
 onMounted(async () => {
-  // Fetch all insurance plans initially (will be filtered when service is selected)
+  // Fetch all insurance plans initially (akan difilter berdasarkan service)
   await insurancePlanStore.fetchAllInsurancePlans()
   insurancePlanOptions.value = insurancePlanStore.insurancePlans
+
+  // Fetch bookings milik user dari flight service via insurance-be (untuk sekarang hanya FLIGHT)
+  try {
+    const response = await apiClient.get('/policies/flight-bookings')
+    const data = (response.data?.data as any[]) || []
+    bookingOptions.value = data.map((b) => ({
+      id: b.id,
+      label: `${b.id} - ${b.code || ''}`,
+      service: ServiceEnum.FLIGHT
+    }))
+  } catch (error) {
+    console.error('Error fetching user bookings for policy form:', error)
+    bookingOptions.value = []
+  }
   
   if (props.initialData && !isCreateMode.value) {
     bookingId.value = props.initialData.bookingId || ''
-    userId.value = props.initialData.userId || ''
     service.value = props.initialData.service || ''
     selectedInsurancePlanIds.value = props.initialData.orderedPlans?.map((op: any) => op.insurancePlanId) || []
   }
 })
+
+// When booking changes, automatically set service based on booking's service
+const onBookingChange = (val: string) => {
+  bookingId.value = val
+  const selected = bookingOptions.value.find(b => b.id === val)
+  if (selected) {
+    service.value = selected.service
+  }
+}
 </script>
 
 <template>
@@ -235,35 +252,27 @@ onMounted(async () => {
         <form @submit.prevent="handleSubmit">
           <!-- Two Column Layout -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <!-- Booking ID -->
-            <VInput
+            <!-- Booking -->
+            <VSelect
               v-model="bookingId"
-              label="Booking ID"
-              placeholder="Enter booking ID"
+              label="Booking"
+              placeholder="Select booking"
+              :options="bookingOptions.map(b => ({ value: b.id, label: b.label }))"
               required
               :error="errors.bookingId"
-            />
-
-            <!-- User ID -->
-            <VInput
-              v-model="userId"
-              label="User ID"
-              placeholder="Enter user ID"
-              required
-              :error="errors.userId"
+              @update:modelValue="(val: string | number) => onBookingChange(String(val))"
             />
           </div>
 
           <!-- Service -->
           <div class="mb-6">
-            <VSelect
+            <VInput
               v-model="service"
               label="Service"
-              placeholder="Select a service to see available insurance plans"
-              :options="serviceOptions"
-              required
+              placeholder="Automatically set from selected booking"
               :error="errors.service"
               :helper-text="serviceHelperText"
+              disabled
             />
           </div>
 

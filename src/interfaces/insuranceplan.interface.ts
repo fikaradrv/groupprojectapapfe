@@ -21,7 +21,6 @@ export interface InsurancePlan {
 
 export interface InsurancePlanRequest {
   id?: string;
-  providerId?: string;
   planName: string;
   price: number;
   coverage: number;

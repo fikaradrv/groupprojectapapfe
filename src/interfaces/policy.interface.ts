@@ -17,7 +17,6 @@ export interface Policy {
 }
 
 export interface PolicyRequest {
-  userId: string
   service: ServiceEnum
   bookingId: string
   insurancePlanIds: string[]
