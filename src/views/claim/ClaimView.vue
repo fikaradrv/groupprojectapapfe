@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, h, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import type { ColumnDef } from '@tanstack/vue-table'
 import VDataTable from '@/components/common/VDataTable.vue'
 import VInput from '@/components/common/VInput.vue'
@@ -8,12 +9,19 @@ import VButton from '@/components/common/VButton.vue'
 import VDropdown from '@/components/common/VDropdown.vue'
 import { useClaimStore } from '@/stores/claim/claim'
 import { useInsurancePlanStore } from '@/stores/insuranceplan/insuranceplan'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import type { Claim } from '@/interfaces/claim.interface'
 import type { InsurancePlan } from '@/interfaces/insuranceplan.interface'
 
 const router = useRouter()
 const claimStore = useClaimStore()
 const insurancePlanStore = useInsurancePlanStore()
+const authStore = useAuthStore()
+
+// RBAC: Check if user can view claims (Superadmin and Insurance Provider)
+const canViewClaims = computed(() => {
+  return authStore.isSuperAdmin || authStore.isInsuranceProvider
+})
 
 const searchQuery = ref('')
 const filterStatus = ref<string | number>('')
@@ -141,7 +149,7 @@ const columns = computed<ColumnDef<Claim>[]>(() => [
   },
   {
     accessorKey: 'insurancePlanName',
-    header: createSortableHeader('PLAN NAME'),
+    header: createSortableHeader('INSURANCE PLAN'),
     cell: ({ row }: any) => row.original.insurancePlanName || '-',
   },
   {

@@ -110,7 +110,7 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
         if (response.data.status === 200) {
           this.insurancePlan = response.data.data || null
           await this.fetchAllInsurancePlans() // Refresh list
-          toast.success('Insurance plan berhasil diperbarui')
+            // Notifikasi sudah di-handle di UpdateInsurancePlanView.vue
           return response.data.data
         } else if (response.data.status === 400) {
           toast.warning('Gagal memperbarui insurance plan: Data tidak valid atau ada kesalahan pada permintaan.')
@@ -146,19 +146,35 @@ export const useInsurancePlanStore = defineStore('insuranceplan', {
         )
         if (response.data.status === 200 && response.data.data) {
           await this.fetchAllInsurancePlans() // Refresh list
-          toast.success('Insurance plan berhasil dihapus: Data insurance plan telah berhasil dihapus.')
+          // Notifikasi sudah di-handle di DetailInsurancePlanView.vue
           return true
+        } else if (response.data.status === 400) {
+          // Jika gagal karena constraint (ada OrderedPlan yang belum expired)
+          // Backend mengembalikan: "Cannot delete insurance plan: there are ordered plans that have not expired yet"
+          const errorMsg = response.data.message || 'Cannot delete plan with active OrderedPlans'
+          this.error = errorMsg
+          toast.error(errorMsg)
+          return false
         } else if (response.data.status === 404) {
           toast.warning('Insurance plan tidak ditemukan: Data insurance plan yang akan dihapus tidak ditemukan.')
           this.error = response.data.message
           return false
         } else {
           this.error = response.data.message
+          toast.error(`Error: ${response.data.message}`)
           return false
         }
       } catch (err: any) {
-        this.error = err.response?.data?.message || err.message || 'Failed to delete insurance plan'
-        toast.error(`Error saat menghapus insurance plan: ${this.error}`)
+        // Handle error dari backend (400 Bad Request untuk constraint violation)
+        const errorMsg = err.response?.data?.message || err.message || 'Failed to delete insurance plan'
+        this.error = errorMsg
+        
+        // Jika error message mengandung "ordered plans" atau "active", tampilkan pesan yang sesuai
+        if (errorMsg.toLowerCase().includes('ordered plans') || errorMsg.toLowerCase().includes('active')) {
+          toast.error('Cannot delete plan with active OrderedPlans')
+        } else {
+          toast.error(`Error saat menghapus insurance plan: ${errorMsg}`)
+        }
         return false
       } finally {
         this.loading = false

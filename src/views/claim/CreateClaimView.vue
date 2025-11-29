@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import ClaimForm from '@/components/claim/ClaimForm.vue'
+import { toast } from 'vue-sonner'
+  import ClaimForm from '@/components/claim/ClaimForm.vue'
 import { useClaimStore } from '@/stores/claim/claim'
 import { useOrderedPlanStore } from '@/stores/orderedplan/orderedplan'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import type { ClaimRequest } from '@/interfaces/claim.interface'
 
 const route = useRoute()
 const router = useRouter()
 const claimStore = useClaimStore()
 const orderedPlanStore = useOrderedPlanStore()
+const authStore = useAuthStore()
+
+// RBAC: Check if user can create claims (Customer and Superadmin)
+const canCreateClaim = computed(() => {
+  return authStore.isCustomer || authStore.isSuperAdmin
+})
 
 // Get orderedPlanId from route query or params
 const orderedPlanId = computed(() => {
@@ -40,6 +48,17 @@ const handleCancel = () => {
 
 // Fetch ordered plan data on mount
 onMounted(async () => {
+  // RBAC check: hanya Customer dan Superadmin yang boleh mengakses
+  if (!canCreateClaim.value) {
+    toast.error('You do not have permission to create claims')
+    if (orderedPlanId.value) {
+      router.push(`/orderedplans/${orderedPlanId.value}`)
+    } else {
+      router.push('/policies')
+    }
+    return
+  }
+  
   if (orderedPlanId.value) {
     await orderedPlanStore.fetchOrderedPlanById(orderedPlanId.value)
   }

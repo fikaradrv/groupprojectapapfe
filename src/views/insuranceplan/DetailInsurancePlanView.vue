@@ -5,17 +5,29 @@ import { toast } from 'vue-sonner'
 import VButton from '@/components/common/VButton.vue'
 import VConfirmDialog from '@/components/common/VConfirmDialog.vue'
 import { useInsurancePlanStore } from '@/stores/insuranceplan/insuranceplan'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import type { InsurancePlan } from '@/interfaces/insuranceplan.interface'
 import { ServiceEnum } from '@/interfaces/insuranceplan.interface'
 
 const route = useRoute()
 const router = useRouter()
 const insurancePlanStore = useInsurancePlanStore()
+const authStore = useAuthStore()
 
 const planId = computed(() => route.params.id as string)
 
 // Computed for insurance plan data
 const insurancePlan = computed(() => insurancePlanStore.insurancePlan)
+
+// RBAC: Check if user can view detail (Superadmin, Insurance Provider, Customer)
+const canViewDetail = computed(() => {
+  return authStore.isSuperAdmin || authStore.isInsuranceProvider || authStore.isCustomer
+})
+
+// RBAC: Check if user can update/delete (Superadmin, Insurance Provider)
+const canUpdateOrDelete = computed(() => {
+  return authStore.isSuperAdmin || authStore.isInsuranceProvider
+})
 
 // Dialog state
 const showDeleteDialog = ref(false)
@@ -83,6 +95,8 @@ const handleDeleteConfirm = async () => {
   
   const result = await insurancePlanStore.deleteInsurancePlan(planId.value)
   if (result) {
+    // Setelah sukses, muncul notifikasi "Insurance Plan deleted successfully" dan redirect ke halaman Read All Insurance Plan
+    toast.success('Insurance Plan deleted successfully')
     // Add delay to allow toast notification to be visible before redirect
     setTimeout(() => {
       router.push('/insuranceplans')
@@ -97,6 +111,13 @@ const handleDeleteCancel = () => {
 
 // Fetch data on mount
 onMounted(async () => {
+  // RBAC check: hanya Superadmin, Insurance Provider, dan Customer yang boleh melihat detail
+  if (!canViewDetail.value) {
+    toast.error('You do not have permission to view insurance plan details')
+    router.push('/insuranceplans')
+    return
+  }
+  
   if (planId.value) {
     await insurancePlanStore.fetchInsurancePlanById(planId.value)
   }
@@ -119,7 +140,8 @@ watch(() => route.params.id, async (newId) => {
           <h1 class="text-3xl font-bold text-gray-900 mb-2">Insurance Plan Details</h1>
           <p v-if="insurancePlan" class="text-xl text-gray-600">{{ insurancePlan.planName }}</p>
         </div>
-        <div v-if="insurancePlan" class="flex gap-3">
+        <!-- Action Buttons: hanya muncul untuk Superadmin dan Insurance Provider -->
+        <div v-if="insurancePlan && canUpdateOrDelete" class="flex gap-3">
           <VButton
             variant="primary"
             size="md"
@@ -180,7 +202,7 @@ watch(() => route.params.id, async (newId) => {
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1.5">Plan Duration</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1.5">Expired By Days</label>
               <div class="px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-gray-900">
                 {{ insurancePlan.expiredByDays }} days
               </div>
@@ -253,7 +275,21 @@ watch(() => route.params.id, async (newId) => {
       confirm-variant="danger"
       @confirm="handleDeleteConfirm"
       @cancel="handleDeleteCancel"
-    />
+    >
+      <!-- Informasi singkat plan -->
+      <div v-if="insurancePlan" class="bg-gray-50 rounded-lg p-4 mb-4">
+        <div class="space-y-2 text-sm">
+          <div class="flex justify-between">
+            <span class="font-medium text-gray-700">Plan ID:</span>
+            <span class="text-gray-900">{{ insurancePlan.id }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="font-medium text-gray-700">Plan Name:</span>
+            <span class="text-gray-900">{{ insurancePlan.planName }}</span>
+          </div>
+        </div>
+      </div>
+    </VConfirmDialog>
   </div>
 </template>
 

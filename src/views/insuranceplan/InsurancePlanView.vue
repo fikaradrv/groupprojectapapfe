@@ -7,12 +7,19 @@ import VDataTable from '@/components/common/VDataTable.vue'
 import VInput from '@/components/common/VInput.vue'
 import VButton from '@/components/common/VButton.vue'
 import { useInsurancePlanStore } from '@/stores/insuranceplan/insuranceplan'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import type { InsurancePlan } from '@/interfaces/insuranceplan.interface'
 import { ServiceEnum } from '@/interfaces/insuranceplan.interface'
 
 const router = useRouter()
 
 const insurancePlanStore = useInsurancePlanStore()
+const authStore = useAuthStore()
+
+// RBAC: Check if user can create/edit insurance plans
+const canCreateOrEdit = computed(() => {
+  return authStore.isSuperAdmin || authStore.isInsuranceProvider
+})  
 
 const searchQuery = ref('')
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
@@ -111,20 +118,28 @@ const columns = computed<ColumnDef<InsurancePlan>[]>(() => [
     id: 'actions',
     header: 'ACTIONS',
     cell: ({ row }: any) => {
-      return h('div', { class: 'flex items-center gap-2' }, [
+      const buttons: any[] = [
         h(VButton, {
           variant: 'outline',
           size: 'sm',
           class: 'bg-green-500 hover:bg-green-600 text-white border-green-500',
           onClick: () => handleView(row.original.id)
-        }, () => 'View'),
-        h(VButton, {
-          variant: 'outline',
-          size: 'sm',
-          class: 'bg-blue-400 hover:bg-blue-500 text-white border-blue-400',
-          onClick: () => handleEdit(row.original.id)
-        }, () => 'Edit')
-      ])
+        }, () => 'View')
+      ]
+      
+      // Only show Edit button if user has permission
+      if (canCreateOrEdit.value) {
+        buttons.push(
+          h(VButton, {
+            variant: 'outline',
+            size: 'sm',
+            class: 'bg-blue-400 hover:bg-blue-500 text-white border-blue-400',
+            onClick: () => handleEdit(row.original.id)
+          }, () => 'Edit')
+        )
+      }
+      
+      return h('div', { class: 'flex items-center gap-2' }, buttons)
     },
   },
 ])
@@ -161,6 +176,7 @@ onMounted(async () => {
       <div class="mb-6 flex items-center justify-between">
         <h1 class="text-2xl font-bold text-gray-900">Insurance Plans</h1>
         <VButton
+          v-if="canCreateOrEdit"
           variant="primary"
           size="md"
           @click="router.push('/insuranceplans/create')"

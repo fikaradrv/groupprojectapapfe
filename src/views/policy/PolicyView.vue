@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch, h } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import type { ColumnDef } from '@tanstack/vue-table'
 import VDataTable from '@/components/common/VDataTable.vue'
 import VInput from '@/components/common/VInput.vue'
 import VButton from '@/components/common/VButton.vue'
 import { usePolicyStore } from '@/stores/policy/policy'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import type { Policy } from '@/interfaces/policy.interface'
 import { ServiceEnum } from '@/interfaces/insuranceplan.interface'
 
 const router = useRouter()
 const policyStore = usePolicyStore()
+const authStore = useAuthStore()
+
+// RBAC: Check if user can view policies (Customer and Superadmin)
+const canViewPolicies = computed(() => {
+  return authStore.isCustomer || authStore.isSuperAdmin
+})
+
 const searchQuery = ref('')
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
@@ -47,6 +56,21 @@ const formatStatus = (status: string) => {
   return statusLabels[status] || status
 }
 
+// Get status badge class sesuai state (Created, Paid, Claimed, Expired)
+const getStatusBadgeClass = (status: string) => {
+  const statusUpper = status.toUpperCase()
+  if (statusUpper === 'CREATED') {
+    return 'bg-blue-100 text-blue-700'
+  } else if (statusUpper === 'PAID') {
+    return 'bg-green-100 text-green-700'
+  } else if (statusUpper === 'PARTIALLY_CLAIMED' || statusUpper === 'FULLY_CLAIMED') {
+    return 'bg-yellow-100 text-yellow-700'
+  } else if (statusUpper === 'EXPIRED') {
+    return 'bg-red-100 text-red-700'
+  }
+  return 'bg-gray-100 text-gray-800'
+}
+
 // Helper untuk membuat sortable header
 const createSortableHeader = (label: string) => {
   return ({ column }: any) => {
@@ -76,11 +100,15 @@ const handleView = (id: string) => {
   router.push(`/policies/${id}`)
 }
 
-// Define columns
+// Define columns sesuai acceptance criteria: Policy ID, Booking ID, User ID, Service, Total Price, Status, dan Action
 const columns = computed<ColumnDef<Policy>[]>(() => [
   {
     accessorKey: 'id',
-    header: createSortableHeader('ID'),
+    header: createSortableHeader('POLICY ID'),
+  },
+  {
+    accessorKey: 'bookingId',
+    header: createSortableHeader('BOOKING ID'),
   },
   {
     accessorKey: 'userId',
@@ -92,40 +120,33 @@ const columns = computed<ColumnDef<Policy>[]>(() => [
     cell: ({ row }: any) => formatService(row.original.service),
   },
   {
-    accessorKey: 'planAmount',
-    header: createSortableHeader('PLAN AMOUNT'),
-  },
-  {
-    accessorKey: 'totalCoverage',
-    header: createSortableHeader('COVERAGE AMOUNT'),
-    cell: ({ row }: any) => formatRupiah(row.original.totalCoverage),
+    accessorKey: 'totalPrice',
+    header: createSortableHeader('TOTAL PRICE'),
+    cell: ({ row }: any) => formatRupiah(row.original.totalPrice),
   },
   {
     accessorKey: 'status',
     header: 'STATUS',
     cell: ({ row }: any) => {
       const status = row.original.status
-      const isPaid = status === 'PAID'
       return h('span', {
         class: [
           'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium',
-          isPaid 
-            ? 'bg-green-400 text-white' 
-            : 'bg-gray-100 text-gray-800'
+          getStatusBadgeClass(status)
         ]
       }, formatStatus(status))
     },
   },
   {
     id: 'actions',
-    header: 'ACTIONS',
+    header: 'ACTION',
     cell: ({ row }: any) => {
       return h(VButton, {
         variant: 'outline',
         size: 'sm',
-        class: 'bg-green-500 hover:bg-green-600 text-white border-green-500',
+        class: 'bg-blue-500 hover:bg-blue-600 text-white border-blue-500',
         onClick: () => handleView(row.original.id)
-      }, () => 'View')
+      }, () => 'Detail')
     },
   },
 ])
@@ -151,6 +172,15 @@ const dataTableRef = ref<any>(null)
 const table = computed(() => dataTableRef.value?.table)
 
 onMounted(async () => {
+  // RBAC check: hanya Customer dan Superadmin yang boleh mengakses
+  if (!canViewPolicies.value) {
+    toast.error('You do not have permission to view policies')
+    router.push('/')
+    return
+  }
+  
+  // Sistem otomatis memperbarui status expired dari Policy dan OrderedPlan saat halaman diakses
+  // (Backend sudah handle ini di PolicyRestController.getAllPolicies)
   await policyStore.fetchAllPolicies()
 })
 </script>

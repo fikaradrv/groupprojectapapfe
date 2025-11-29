@@ -5,8 +5,10 @@ import { toast } from 'vue-sonner'
 import VButton from '@/components/common/VButton.vue'
 import VInput from '@/components/common/VInput.vue'
 import VConfirmDialog from '@/components/common/VConfirmDialog.vue'
+import VDataTable from '@/components/common/VDataTable.vue'
 import { usePolicyStore } from '@/stores/policy/policy'
-import type { Policy } from '@/interfaces/policy.interface'
+import { useAuthStore } from '@/stores/auth/auth.store'
+import type { Policy, PayPolicySummary } from '@/interfaces/policy.interface'
 import type { OrderedPlan } from '@/interfaces/orderedplan.interface'
 import { ServiceEnum } from '@/interfaces/insuranceplan.interface'
 import type { ColumnDef } from '@tanstack/vue-table'
@@ -14,6 +16,12 @@ import type { ColumnDef } from '@tanstack/vue-table'
 const route = useRoute()
 const router = useRouter()
 const policyStore = usePolicyStore()
+const authStore = useAuthStore()
+
+// RBAC: Check if user can view policy detail (Customer and Superadmin)
+const canViewDetail = computed(() => {
+  return authStore.isCustomer || authStore.isSuperAdmin
+})
 
 const policyId = computed(() => route.params.id as string)
 const policy = computed(() => policyStore.policy)
@@ -22,6 +30,10 @@ const error = computed(() => policyStore.error)
 
 // Dialog state
 const showPayDialog = ref(false)
+const paySummary = ref<PayPolicySummary | null>(null)
+
+// Billing service URL from env (jangan hardcode)
+const BILLING_SERVICE_URL = import.meta.env.VITE_BILLING_SERVICE_URL || 'http://localhost:5175'
 
 // Format currency Rupiah dengan format khusus (Rp X.XXX.XXX,XX)
 const formatRupiah = (amount: number) => {
@@ -79,28 +91,48 @@ const isPaid = computed(() => policy.value?.status === 'PAID')
 // Check if policy is expired
 const isExpired = computed(() => policy.value?.status === 'EXPIRED')
 
-// Handle Pay button click
-const handlePayClick = () => {
-  if (!policy.value) return
-  showPayDialog.value = true
-}
+// Check if policy status is CREATED (untuk menampilkan tombol Pay)
+const isCreated = computed(() => policy.value?.status === 'CREATED')
 
-// Handle Pay confirmation
-const handlePayConfirm = async () => {
+// Handle Pay button click - fetch bill information first
+const handlePayClick = async () => {
   if (!policy.value) return
   
+  // Fetch bill information from backend
   const result = await policyStore.payPolicy({ id: policy.value.id })
   if (result) {
-    toast.success('Policy berhasil dibayar')
-    // Refresh policy data
-    await policyStore.fetchPolicyById(policyId.value)
+    paySummary.value = result
+    // Jika bill sudah PAID, tidak perlu tampilkan modal
+    if (result.billStatus === 'PAID') {
+      toast.success('Payment successful')
+      await policyStore.fetchPolicyById(policyId.value)
+      return
+    }
+    // Jika bill belum PAID, tampilkan modal konfirmasi
+    showPayDialog.value = true
   }
-  showPayDialog.value = false
+}
+
+// Handle Continue to Payment - redirect ke billing service
+// Setelah menekan "Continue to Payment", sistem menampilkan halaman pembayaran dari Billing Service berdasarkan billId
+const handleContinueToPayment = () => {
+  if (!paySummary.value || !paySummary.value.billId) {
+    toast.error('Bill ID tidak ditemukan')
+    return
+  }
+  
+  // Set flag untuk detect ketika user kembali dari payment
+  sessionStorage.setItem('fromPayment', 'true')
+  
+  // Redirect ke halaman pembayaran billing service berdasarkan billId
+  const paymentUrl = `${BILLING_SERVICE_URL}/bills/${paySummary.value.billId}`
+  window.location.href = paymentUrl
 }
 
 // Handle Pay cancel
 const handlePayCancel = () => {
   showPayDialog.value = false
+  paySummary.value = null
 }
 
 // Handle view ordered plan detail
@@ -108,7 +140,7 @@ const handleViewOrderedPlanDetail = (orderedPlanId: string) => {
   router.push(`/orderedplans/${orderedPlanId}`)
 }
 
-// Define columns for ordered plans table
+// Define columns for ordered plans table (menggunakan VDataTable)
 const orderedPlansColumns = computed<ColumnDef<OrderedPlan>[]>(() => [
   {
     accessorKey: 'id',
@@ -128,7 +160,7 @@ const orderedPlansColumns = computed<ColumnDef<OrderedPlan>[]>(() => [
         class: [
           'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium',
           isPaidStatus 
-            ? 'bg-green-400 text-white' 
+            ? 'bg-green-100 text-green-700' 
             : 'bg-gray-100 text-gray-800'
         ]
       }, formatStatus(status))
@@ -147,22 +179,40 @@ const orderedPlansColumns = computed<ColumnDef<OrderedPlan>[]>(() => [
     id: 'actions',
     header: 'ACTIONS',
     cell: ({ row }: any) => {
-      return h('a', {
-        href: '#',
-        class: 'text-blue-600 hover:text-blue-800 font-medium',
-        onClick: (e: Event) => {
-          e.preventDefault()
-          handleViewOrderedPlanDetail(row.original.id)
-        }
-      }, 'View Detail')
+      return h(VButton, {
+        variant: 'outline',
+        size: 'sm',
+        class: 'bg-blue-500 hover:bg-blue-600 text-white border-blue-500',
+        onClick: () => handleViewOrderedPlanDetail(row.original.id)
+      }, () => 'View Detail')
     },
   },
 ])
 
 // Fetch data on mount
 onMounted(async () => {
+  // RBAC check: hanya Customer dan Superadmin yang boleh mengakses
+  if (!canViewDetail.value) {
+    toast.error('You do not have permission to view policy details')
+    router.push('/policies')
+    return
+  }
+  
   if (policyId.value) {
     await policyStore.fetchPolicyById(policyId.value)
+    
+    // Check if user is returning from payment (callback dari billing service)
+    // Jika status policy sudah PAID, tampilkan success message
+    // Note: Callback dari billing service akan mengupdate status policy di backend
+    // Setelah transaksi berhasil, tampil alert "Payment successful" dan halaman Policy diperbarui (status = PAID)
+    if (policy.value && policy.value.status === 'PAID') {
+      // Check if this is a fresh page load (not from payment redirect)
+      const fromPayment = sessionStorage.getItem('fromPayment')
+      if (fromPayment === 'true') {
+        toast.success('Payment successful')
+        sessionStorage.removeItem('fromPayment')
+      }
+    }
   }
 })
 </script>
@@ -176,8 +226,9 @@ onMounted(async () => {
           <h1 class="text-2xl font-bold text-gray-900 mb-2">Policy Details</h1>
           <p class="text-gray-600">Policy ID: {{ policyId }}</p>
         </div>
+        <!-- Terdapat tombol Pay (jika status CREATED), dengan modal konfirmasi sebelum pembayaran -->
         <VButton
-          v-if="policy && !isPaid && !isExpired"
+          v-if="policy && isCreated"
           variant="primary"
           size="md"
           class="bg-green-600 hover:bg-green-700 text-white"
@@ -186,6 +237,7 @@ onMounted(async () => {
         >
           Pay
         </VButton>
+        <!-- Setelah pembayaran berhasil, status berubah menjadi PAID dan tombol menjadi "Already Paid" -->
         <VButton
           v-else-if="policy && isPaid"
           variant="outline"
@@ -319,88 +371,56 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Ordered Plans -->
+        <!-- Ordered Plans - Halaman Detail Policy menampilkan informasi lengkap Policy beserta OrderedPlans terkait dalam data table -->
         <div class="lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
           <h2 class="text-xl font-bold text-gray-900 mb-4">
             Ordered Plans ({{ policy.orderedPlans?.length || 0 }})
           </h2>
-          <div class="overflow-x-auto">
-            <table class="w-full border-collapse">
-              <thead>
-                <tr class="border-b border-gray-200 bg-gray-50">
-                  <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">PLAN ID</th>
-                  <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">INSURANCE PLAN ID</th>
-                  <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">STATUS</th>
-                  <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">EXPIRED DATE</th>
-                  <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">CLAIMS COUNT</th>
-                  <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="orderedPlan in policy.orderedPlans"
-                  :key="orderedPlan.id"
-                  class="border-b border-gray-200 hover:bg-gray-50"
-                >
-                  <td class="px-6 py-4 text-sm text-gray-900">{{ orderedPlan.id }}</td>
-                  <td class="px-6 py-4 text-sm text-gray-600">{{ orderedPlan.insurancePlanId }}</td>
-                  <td class="px-6 py-4 text-sm">
-                    <span
-                      :class="[
-                        'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium',
-                        orderedPlan.status === 'PAID'
-                          ? 'bg-green-400 text-white'
-                          : 'bg-gray-100 text-gray-800'
-                      ]"
-                    >
-                      {{ formatStatus(orderedPlan.status) }}
-                    </span>
-                  </td>
-                  <td class="px-6 py-4 text-sm text-gray-600">{{ formatDate(orderedPlan.expiredDate) }}</td>
-                  <td class="px-6 py-4 text-sm text-gray-600">{{ orderedPlan.claimsCount }}</td>
-                  <td class="px-6 py-4 text-sm">
-                    <a
-                      href="#"
-                      class="text-blue-600 hover:text-blue-800 font-medium"
-                      @click.prevent="handleViewOrderedPlanDetail(orderedPlan.id)"
-                    >
-                      View Detail
-                    </a>
-                  </td>
-                </tr>
-                <tr v-if="!policy.orderedPlans || policy.orderedPlans.length === 0">
-                  <td colspan="6" class="px-6 py-8 text-center text-sm text-gray-500">
-                    No ordered plans found
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <VDataTable
+            v-if="policy.orderedPlans && policy.orderedPlans.length > 0"
+            :data="policy.orderedPlans"
+            :columns="orderedPlansColumns"
+            :page-size="10"
+            :show-entries-per-page="false"
+            :show-pagination="false"
+          />
+          <div v-else class="text-center py-8 text-sm text-gray-500">
+            No ordered plans found
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Confirm Payment Dialog -->
+    <!-- Confirm Payment Dialog - Tombol Pay menampilkan modal konfirmasi berisi Policy ID, Total Price, dan informasi Bill ID yang sudah dibuat otomatis saat Policy dibuat -->
     <VConfirmDialog
       v-model="showPayDialog"
       title="Confirm Payment"
-      message="Are you sure you want to process the payment for this policy?"
-      confirm-text="Continue Payment"
+      message="Please review the payment details before continuing to the payment page."
+      confirm-text="Continue to Payment"
       cancel-text="Cancel"
       confirm-variant="primary"
       icon-type="payment"
-      @confirm="handlePayConfirm"
+      @confirm="handleContinueToPayment"
       @cancel="handlePayCancel"
     >
-      <template v-if="policy">
-        <div class="space-y-2 text-sm text-gray-700">
-          <p>
-            <span class="font-semibold">Policy ID:</span> {{ policy.id }}
-          </p>
-          <p>
-            <span class="font-semibold">Total Amount:</span>
-            <span class="text-green-600 font-semibold ml-2">{{ formatRupiah(policy.totalPrice) }}</span>
-          </p>
+      <template v-if="policy && paySummary">
+        <div class="space-y-3 text-sm text-gray-700">
+          <div class="border-b border-gray-200 pb-2">
+            <p class="font-semibold text-gray-900 mb-1">Policy ID:</p>
+            <p class="text-gray-700">{{ policy.id }}</p>
+          </div>
+          <div class="border-b border-gray-200 pb-2">
+            <p class="font-semibold text-gray-900 mb-1">Total Price:</p>
+            <p class="text-green-600 font-semibold text-lg">{{ formatRupiah(policy.totalPrice) }}</p>
+          </div>
+          <div v-if="paySummary.billId">
+            <p class="font-semibold text-gray-900 mb-1">Bill ID:</p>
+            <p class="text-gray-700">{{ paySummary.billId }}</p>
+            <p class="text-xs text-gray-500 mt-1">Bill ID yang sudah dibuat otomatis saat Policy dibuat</p>
+          </div>
+          <div v-else class="text-yellow-600 text-xs">
+            Bill ID tidak ditemukan. Silakan hubungi administrator.
+          </div>
         </div>
       </template>
     </VConfirmDialog>

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import apiClient from '@/lib/axios'
 import { toast } from 'vue-sonner'
-import type { Policy, PolicyRequest, PayPolicyRequest } from '@/interfaces/policy.interface'
+import type { Policy, PolicyRequest, PayPolicyRequest, PayPolicySummary } from '@/interfaces/policy.interface'
 import type { CommonResponseInterface } from '@/interfaces/common.response.interface'
 
 export const usePolicyStore = defineStore('policy', {
@@ -93,20 +93,26 @@ export const usePolicyStore = defineStore('policy', {
       }
     },
 
-    // Pay policy
+    // Pay policy - returns PayPolicySummary with bill information
     async payPolicy(request: PayPolicyRequest) {
       this.loading = true
       this.error = null
       try {
-        const response = await apiClient.post<CommonResponseInterface<Policy>>(
+        const response = await apiClient.post<CommonResponseInterface<PayPolicySummary>>(
           '/policies/pay',
           request
         )
         if (response.data.status === 200) {
-          this.policy = response.data.data || null
-          await this.fetchAllPolicies() // Refresh list
-          toast.success('Policy berhasil dibayar')
-          return response.data.data
+          const summary = response.data.data
+          if (summary) {
+            // Jika bill sudah PAID, refresh policy data
+            if (summary.billStatus === 'PAID' || response.data.message?.includes('already PAID')) {
+              await this.fetchPolicyById(request.id) // Refresh policy data
+              toast.success('Payment successful')
+            }
+            return summary
+          }
+          return null
         } else if (response.data.status === 400) {
           toast.warning('Gagal membayar policy: Data tidak valid atau ada kesalahan pada permintaan.')
           this.error = response.data.message

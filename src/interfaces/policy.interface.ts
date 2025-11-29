@@ -26,3 +26,10 @@ export interface PayPolicyRequest {
   id: string
 }
 
+export interface PayPolicySummary {
+  policyId: string
+  totalPrice: number
+  billId: string | null
+  billStatus: string | null
+}
+

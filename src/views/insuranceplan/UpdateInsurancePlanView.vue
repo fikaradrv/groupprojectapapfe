@@ -1,24 +1,33 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import InsurancePlanForm from '@/components/insuranceplan/InsurancePlanForm.vue'
 import { useInsurancePlanStore } from '@/stores/insuranceplan/insuranceplan'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import type { InsurancePlanRequest } from '@/interfaces/insuranceplan.interface'
 
 const route = useRoute()
 const router = useRouter()
 const insurancePlanStore = useInsurancePlanStore()
+const authStore = useAuthStore()
 
 const planId = computed(() => route.params.id as string)
 
 // Computed for insurance plan data
 const insurancePlan = computed(() => insurancePlanStore.insurancePlan)
 
+// RBAC: Check if user can update insurance plans
+const canUpdate = computed(() => {
+  return authStore.isSuperAdmin || authStore.isInsuranceProvider
+})
+
 // Handle Update Submit
 const handleUpdate = async (data: InsurancePlanRequest) => {
   const result = await insurancePlanStore.updateInsurancePlan(data)
   if (result) {
-    // Redirect to detail page after successful update
+    // Setelah update berhasil, muncul notifikasi "Insurance Plan updated successfully" dan redirect ke halaman Detail Plan
+    toast.success('Insurance Plan updated successfully')
     router.push(`/insuranceplans/${planId.value}`)
   }
 }
@@ -35,6 +44,13 @@ const handleCancel = () => {
 
 // Fetch data on mount
 onMounted(async () => {
+  // RBAC check: hanya Superadmin dan Insurance Provider yang boleh update
+  if (!canUpdate.value) {
+    toast.error('You do not have permission to update insurance plans')
+    router.push('/insuranceplans')
+    return
+  }
+  
   if (planId.value) {
     await insurancePlanStore.fetchInsurancePlanById(planId.value)
   }

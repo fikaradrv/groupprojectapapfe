@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import VInput from '@/components/common/VInput.vue'
 import VTextArea from '@/components/common/VTextArea.vue'
 import VCheckBox from '@/components/common/VCheckBox.vue'
 import VButton from '@/components/common/VButton.vue'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import type { InsurancePlan, InsurancePlanRequest } from '@/interfaces/insuranceplan.interface'
 import { ServiceEnum } from '@/interfaces/insuranceplan.interface'
 
@@ -21,6 +22,8 @@ const emit = defineEmits<{
   submit: [data: InsurancePlanRequest]
   cancel: []
 }>()
+
+const authStore = useAuthStore()
 
 // Form state
 const providerId = ref('')
@@ -50,7 +53,7 @@ const subtitle = computed(() =>
     ? 'Update existing Insurance Plan in the system'
     : 'Add a new insurance plan to the system'
 )
-const submitButtonText = computed(() => isUpdateMode.value ? 'Update Insurance Plan' : 'Create Insurance Plan')
+const submitButtonText = computed(() => isUpdateMode.value ? 'Save Changes' : 'Create Insurance Plan')
 
 // Initialize form with initialData if in update mode
 watch(() => props.initialData, (newData) => {
@@ -64,6 +67,14 @@ watch(() => props.initialData, (newData) => {
     applicableServices.value = [...newData.applicableService]
   }
 }, { immediate: true })
+
+// Initialize providerId from session login (for create mode)
+onMounted(() => {
+  if (!isUpdateMode.value && authStore.user?.id) {
+    // Provider ID diambil otomatis dari session login Provider
+    providerId.value = authStore.user.id
+  }
+})
 
 // Toggle service
 const toggleService = (service: ServiceEnum) => {
@@ -84,7 +95,7 @@ const isServiceSelected = (service: ServiceEnum) => {
 const validate = () => {
   errors.value = {}
   
-  if (!providerId.value.trim()) {
+  if (!isUpdateMode.value && !providerId.value.trim()) {
     errors.value.providerId = 'Provider ID is required'
   }
   
@@ -92,20 +103,21 @@ const validate = () => {
     errors.value.planName = 'Plan Name is required'
   }
   
-  if (!price.value || price.value < 0) {
-    errors.value.price = 'Price must be a non-negative value'
+  // Validasi: price, coverage, expiredByDays > 0
+  if (!price.value || price.value <= 0) {
+    errors.value.price = 'Price must be greater than 0'
   }
   
-  if (!coverage.value || coverage.value < 0) {
-    errors.value.coverage = 'Coverage must be a non-negative value'
+  if (!coverage.value || coverage.value <= 0) {
+    errors.value.coverage = 'Coverage must be greater than 0'
   }
   
   if (!coverageDetails.value.trim()) {
     errors.value.coverageDetails = 'Coverage Details is required'
   }
   
-  if (!expiredByDays.value || expiredByDays.value < 1) {
-    errors.value.expiredByDays = 'Expired By Days must be at least 1'
+  if (!expiredByDays.value || expiredByDays.value <= 0) {
+    errors.value.expiredByDays = 'Expired By Days must be greater than 0'
   }
   
   if (applicableServices.value.length === 0) {
@@ -114,6 +126,36 @@ const validate = () => {
   
   return Object.keys(errors.value).length === 0
 }
+
+// Computed untuk check if form is valid (untuk enable/disable tombol)
+const isFormValid = computed(() => {
+  return planName.value.trim() !== '' &&
+         price.value > 0 &&
+         coverage.value > 0 &&
+         coverageDetails.value.trim() !== '' &&
+         expiredByDays.value > 0 &&
+         applicableServices.value.length > 0 &&
+         (!isUpdateMode.value ? providerId.value.trim() !== '' : true)
+})
+
+// Computed untuk check if there are valid changes (untuk update mode)
+const hasValidChanges = computed(() => {
+  if (!isUpdateMode.value || !props.initialData) {
+    return isFormValid.value
+  }
+  
+  // Check if any field has changed from initial data
+  const hasChanges = 
+    planName.value !== props.initialData.planName ||
+    price.value !== props.initialData.price ||
+    coverage.value !== props.initialData.coverage ||
+    coverageDetails.value !== props.initialData.coverageDetails ||
+    expiredByDays.value !== props.initialData.expiredByDays ||
+    JSON.stringify(applicableServices.value.sort()) !== JSON.stringify([...props.initialData.applicableService].sort())
+  
+  // Button should be enabled only if there are changes AND form is valid
+  return hasChanges && isFormValid.value
+})
 
 // Handle submit
 const handleSubmit = () => {
@@ -134,9 +176,8 @@ const handleSubmit = () => {
     formData.id = props.initialData.id
   }
   
-  if (!isUpdateMode.value) {
-    formData.providerId = providerId.value
-  }
+  // Provider ID tidak perlu dikirim karena backend mengambil dari JWT token
+  // providerId hanya digunakan untuk display dan validasi di frontend
   
   emit('submit', formData)
 }
@@ -185,14 +226,17 @@ const formatCurrency = (value: number) => {
                 class="bg-gray-50"
               />
 
-              <!-- Provider ID -->
+              <!-- Provider ID (Auto-filled from session, disabled) -->
               <VInput
                 v-if="!isUpdateMode"
                 v-model="providerId"
                 label="Provider ID"
-                placeholder="Enter provider ID"
+                placeholder="Provider ID"
                 required
+                disabled
                 :error="errors.providerId"
+                helper-text="Automatically taken from your login session"
+                class="bg-gray-50"
               />
               <VInput
                 v-else-if="initialData"
@@ -213,7 +257,7 @@ const formatCurrency = (value: number) => {
                 placeholder="0"
                 required
                 :error="errors.price"
-                :min="0"
+                :min="1"
               />
 
               <!-- Coverage Details -->
@@ -257,7 +301,7 @@ const formatCurrency = (value: number) => {
                 placeholder="0"
                 required
                 :error="errors.coverage"
-                :min="0"
+                :min="1"
               />
             </div>
           </div>
@@ -300,6 +344,7 @@ const formatCurrency = (value: number) => {
               type="submit"
               variant="primary"
               size="md"
+              :disabled="isUpdateMode ? !hasValidChanges : !isFormValid"
             >
               {{ submitButtonText }}
             </VButton>

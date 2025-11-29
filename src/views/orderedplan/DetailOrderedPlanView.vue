@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch, h } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import VButton from '@/components/common/VButton.vue'
 import VInput from '@/components/common/VInput.vue'
 import VDataTable from '@/components/common/VDataTable.vue'
 import ClaimDetailModal from '@/components/claim/ClaimDetailModal.vue'
 import { useOrderedPlanStore } from '@/stores/orderedplan/orderedplan'
 import { useInsurancePlanStore } from '@/stores/insuranceplan/insuranceplan'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import type { OrderedPlan } from '@/interfaces/orderedplan.interface'
 import type { Claim } from '@/interfaces/claim.interface'
 import type { ColumnDef } from '@tanstack/vue-table'
@@ -15,6 +17,12 @@ const route = useRoute()
 const router = useRouter()
 const orderedPlanStore = useOrderedPlanStore()
 const insurancePlanStore = useInsurancePlanStore()
+const authStore = useAuthStore()
+
+// RBAC: Check if user can view ordered plan detail (Customer and Superadmin)
+const canViewDetail = computed(() => {
+  return authStore.isCustomer || authStore.isSuperAdmin
+})
 
 const orderedPlanId = computed(() => route.params.id as string)
 const orderedPlan = computed(() => orderedPlanStore.orderedPlan)
@@ -95,6 +103,23 @@ const insurancePlanName = computed(() => {
   return getInsurancePlanName(orderedPlan.value.insurancePlanId)
 })
 
+// Get insurance plan coverage for current ordered plan
+const insurancePlanCoverage = computed(() => {
+  if (!orderedPlan.value?.insurancePlanId) return 0
+  const existingPlan = insurancePlanStore.insurancePlans.find(p => p.id === orderedPlan.value?.insurancePlanId)
+  return existingPlan?.coverage || 0
+})
+
+// Format currency Rupiah
+const formatRupiah = (amount: number) => {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
 // Check if there is an active claim (status WAITING_FOR_REVIEW)
 const hasActiveClaim = computed(() => {
   if (!orderedPlan.value?.claims || orderedPlan.value.claims.length === 0) {
@@ -117,8 +142,11 @@ const hasAcceptedClaim = computed(() => {
 
 // Check if can create new claim (no active claim and no accepted claim)
 const isPaid = computed(() => orderedPlan.value?.status?.toUpperCase() === 'PAID')
+// Tombol Claim muncul jika belum expired dan belum ada Claim ACCEPTED
 const canCreateClaim = computed(() => {
-  return isPaid.value && !hasActiveClaim.value && !hasAcceptedClaim.value
+  if (isExpired.value) return false // Sudah expired, tidak bisa claim
+  if (hasAcceptedClaim.value) return false // Sudah ada Claim ACCEPTED, tidak bisa claim lagi
+  return isPaid.value && !hasActiveClaim.value // Harus PAID dan tidak ada claim yang sedang review
 })
 
 // Check if ordered plan is expired
@@ -160,23 +188,11 @@ const shouldShowDetailButton = (status: string) => {
   return statusLower === 'accepted' || statusLower === 'rejected'
 }
 
-// Define columns for claims table
+// Define columns for claims table - Tabel Claim ditampilkan di bawah dengan kolom: Claim ID, Status, Proof, dan Action
 const claimsColumns = computed<ColumnDef<Claim>[]>(() => [
   {
     accessorKey: 'id',
     header: 'CLAIM ID',
-  },
-  {
-    id: 'planName',
-    header: 'PLAN NAME',
-    cell: ({ row }: any) => {
-      const insurancePlanId = orderedPlan.value?.insurancePlanId
-      if (insurancePlanId) {
-        const planName = getInsurancePlanName(insurancePlanId)
-        return h('span', planName)
-      }
-      return h('span', '-')
-    },
   },
   {
     accessorKey: 'status',
@@ -192,35 +208,53 @@ const claimsColumns = computed<ColumnDef<Claim>[]>(() => [
     },
   },
   {
-    id: 'daysSinceClaimed',
-    header: 'DAYS SINCE CLAIMED',
-    cell: ({ row }: any) => calculateDaysSinceClaimed(row.original.createdAt),
+    accessorKey: 'proof',
+    header: 'PROOF',
+    cell: ({ row }: any) => {
+      const proof = row.original.proof
+      if (!proof) return h('span', '-')
+      if (proof.startsWith('http://') || proof.startsWith('https://')) {
+        return h('a', {
+          href: proof,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          class: 'text-blue-600 hover:text-blue-800 underline'
+        }, 'View Proof')
+      }
+      return h('span', { class: 'text-gray-600' }, proof.length > 50 ? proof.substring(0, 50) + '...' : proof)
+    },
   },
   {
-    id: 'detail',
-    header: 'DETAIL',
+    id: 'action',
+    header: 'ACTION',
     cell: ({ row }: any) => {
       const claim = row.original
+      // Tombol Detail membuka modal berisi detail Claim (Accepted Note atau Rejection Info)
       if (shouldShowDetailButton(claim.status)) {
-        return h('a', {
-          href: '#',
-          class: 'text-blue-600 hover:text-blue-800 font-medium',
-          onClick: (e: Event) => {
-            e.preventDefault()
-            handleViewClaimDetail(claim.id)
-          }
-        }, 'Detail')
+        return h(VButton, {
+          variant: 'outline',
+          size: 'sm',
+          class: 'bg-blue-500 hover:bg-blue-600 text-white border-blue-500',
+          onClick: () => handleViewClaimDetail(claim.id)
+        }, () => 'Detail')
       }
-      return h('span', '-')
+      return h('span', { class: 'text-gray-400' }, '-')
     },
   },
 ])
 
 // Fetch data on mount
 onMounted(async () => {
+  // RBAC check: hanya Customer dan Superadmin yang boleh mengakses
+  if (!canViewDetail.value) {
+    toast.error('You do not have permission to view ordered plan details')
+    router.push('/policies')
+    return
+  }
+  
   if (orderedPlanId.value) {
     await orderedPlanStore.fetchOrderedPlanById(orderedPlanId.value)
-    // Also fetch all insurance plans to have plan names available
+    // Also fetch all insurance plans to have plan names and coverage available
     await insurancePlanStore.fetchAllInsurancePlans()
   }
 })
@@ -242,8 +276,9 @@ watch(() => route.params.id, async (newId) => {
           <h1 class="text-3xl font-bold text-black-600 mb-2">Ordered Plan Details</h1>
           <p v-if="orderedPlan" class="text-gray-600">Plan ID: {{ orderedPlan.id }}</p>
         </div>
+        <!-- Tombol Claim muncul jika belum expired dan belum ada Claim ACCEPTED -->
         <VButton
-          v-if="orderedPlan && !isExpired && canCreateClaim"
+          v-if="orderedPlan && canCreateClaim"
           variant="primary"
           size="md"
           class="bg-orange-500 hover:bg-orange-600 text-white"
@@ -314,7 +349,7 @@ watch(() => route.params.id, async (newId) => {
         Ordered plan not found.
       </div>
 
-      <!-- Ordered Plan Details -->
+      <!-- Ordered Plan Details - Halaman Ordered Plan menampilkan detail OrderedPlan (status, expiredDate, coverage, dan insurancePlan terkait) -->
       <div v-else class="space-y-6">
         <!-- Information Columns -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -335,6 +370,12 @@ watch(() => route.params.id, async (newId) => {
                 class="bg-gray-50"
               />
               <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Insurance Plan Name</label>
+                <div class="px-4 py-2.5 bg-blue-50 border border-blue-200 rounded-lg text-gray-900">
+                  {{ insurancePlanName }}
+                </div>
+              </div>
+              <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Status</label>
                 <span
                   :class="[
@@ -348,14 +389,20 @@ watch(() => route.params.id, async (newId) => {
             </div>
           </div>
 
-          <!-- Date Information -->
+          <!-- Date & Coverage Information -->
           <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 class="text-xl font-bold text-gray-900 mb-4">Date Information</h2>
+            <h2 class="text-xl font-bold text-gray-900 mb-4">Date & Coverage Information</h2>
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Expired Date</label>
                 <div class="px-4 py-2.5 bg-red-50 border border-red-200 rounded-lg text-gray-900">
                   {{ formatDate(orderedPlan.expiredDate) }}
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Coverage</label>
+                <div class="px-4 py-2.5 bg-green-100 border border-green-200 rounded-lg text-green-700 font-semibold">
+                  {{ formatRupiah(insurancePlanCoverage) }}
                 </div>
               </div>
               <VInput

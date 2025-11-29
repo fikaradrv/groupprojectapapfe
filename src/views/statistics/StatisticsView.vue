@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref, watch, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import VSelect from '@/components/common/VSelect.vue'
 import LineChart from '@/components/statistic/LineChart.vue'
 import { useStatisticsStore } from '@/stores/statistics/statistics'
+import { useAuthStore } from '@/stores/auth/auth.store'
 import { ServiceEnum } from '@/interfaces/insuranceplan.interface'
 
+const router = useRouter()
 const statisticsStore = useStatisticsStore()
+const authStore = useAuthStore()
+
+// RBAC: Check if user can view statistics (Superadmin and Insurance Provider only, Customer cannot access)
+const canViewStatistics = computed(() => {
+  return authStore.isSuperAdmin || authStore.isInsuranceProvider
+})
 
 const months = ref<number>(3)
 const service = ref<string>('ALL')
@@ -31,7 +41,17 @@ async function load() {
   await statisticsStore.fetchOrderedPlanStats(months.value, service.value)
 }
 
-onMounted(load)
+onMounted(async () => {
+  // RBAC check: Customer tidak bisa mengakses halaman statistics
+  if (!canViewStatistics.value) {
+    toast.error('You do not have permission to view statistics')
+    router.push('/')
+    return
+  }
+  
+  await load()
+})
+
 watch([months, service], load)
 </script>
 

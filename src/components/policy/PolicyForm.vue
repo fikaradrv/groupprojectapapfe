@@ -207,19 +207,38 @@ onMounted(async () => {
   await insurancePlanStore.fetchAllInsurancePlans()
   insurancePlanOptions.value = insurancePlanStore.insurancePlans
 
-  // Fetch bookings milik user dari flight service via insurance-be (untuk sekarang hanya FLIGHT)
+  // Fetch bookings milik user dari berbagai service via insurance-be
+  const allBookings: BookingOption[] = []
+  
+  // Fetch flight bookings
   try {
-    const response = await apiClient.get('/policies/flight-bookings')
-    const data = (response.data?.data as any[]) || []
-    bookingOptions.value = data.map((b) => ({
+    const flightResponse = await apiClient.get('/policies/flight-bookings')
+    const flightData = (flightResponse.data?.data as any[]) || []
+    const flightBookings = flightData.map((b) => ({
       id: b.id,
       label: `${b.id} - ${b.code || ''}`,
       service: ServiceEnum.FLIGHT
     }))
+    allBookings.push(...flightBookings)
   } catch (error) {
-    console.error('Error fetching user bookings for policy form:', error)
-    bookingOptions.value = []
+    console.error('Error fetching flight bookings for policy form:', error)
   }
+  
+  // Fetch accommodation bookings
+  try {
+    const accommodationResponse = await apiClient.get('/policies/accommodation-bookings')
+    const accommodationData = (accommodationResponse.data?.data as any[]) || []
+    const accommodationBookings = accommodationData.map((b) => ({
+      id: b.id,
+      label: `${b.id} - ${b.code || ''}`,
+      service: ServiceEnum.ACCOMMODATION
+    }))
+    allBookings.push(...accommodationBookings)
+  } catch (error) {
+    console.error('Error fetching accommodation bookings for policy form:', error)
+  }
+  
+  bookingOptions.value = allBookings
   
   if (props.initialData && !isCreateMode.value) {
     bookingId.value = props.initialData.bookingId || ''
