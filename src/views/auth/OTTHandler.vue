@@ -91,7 +91,7 @@ const exchangeTicket = async () => {
     console.log('🔗 Return URL received:', returnUrl)
 
     // Set auth data (sama seperti ti-fe-2306245680)
-    // Token bisa dari loginData.token atau exchangeResponse.token (sama saja)
+    // Token dari exchangeResponse (User interface tidak memiliki token property)
     authStore.setAuthData({
       user: {
         id: loginData.id,
@@ -104,7 +104,7 @@ const exchangeTicket = async () => {
         createdAt: '',
         updatedAt: ''
       },
-      token: loginData.token || exchangeResponse.token
+      token: exchangeResponse.token
     })
 
     console.log('✅ SSO authentication successful for:', loginData.username)
