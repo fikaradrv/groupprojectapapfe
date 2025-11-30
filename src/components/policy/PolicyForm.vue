@@ -252,6 +252,20 @@ onMounted(async () => {
     console.error('Error fetching vehicle rental bookings for policy form:', error)
   }
   
+  // Fetch tour package bookings
+  try {
+    const tourPackageResponse = await apiClient.get('/policies/tour-package-bookings')
+    const tourPackageData = (tourPackageResponse.data?.data as any[]) || []
+    const tourPackageBookings = tourPackageData.map((b) => ({
+      id: b.id,
+      label: `${b.id} - ${b.code || ''}`,
+      service: ServiceEnum.TOUR_PACKAGE
+    }))
+    allBookings.push(...tourPackageBookings)
+  } catch (error) {
+    console.error('Error fetching tour package bookings for policy form:', error)
+  }
+  
   bookingOptions.value = allBookings
   
   if (props.initialData && !isCreateMode.value) {
