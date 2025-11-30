@@ -238,6 +238,20 @@ onMounted(async () => {
     console.error('Error fetching accommodation bookings for policy form:', error)
   }
   
+  // Fetch vehicle rental bookings
+  try {
+    const vehicleRentalResponse = await apiClient.get('/policies/vehicle-rental-bookings')
+    const vehicleRentalData = (vehicleRentalResponse.data?.data as any[]) || []
+    const vehicleRentalBookings = vehicleRentalData.map((b) => ({
+      id: b.id,
+      label: `${b.id} - ${b.code || ''}`,
+      service: ServiceEnum.RENTALS
+    }))
+    allBookings.push(...vehicleRentalBookings)
+  } catch (error) {
+    console.error('Error fetching vehicle rental bookings for policy form:', error)
+  }
+  
   bookingOptions.value = allBookings
   
   if (props.initialData && !isCreateMode.value) {
