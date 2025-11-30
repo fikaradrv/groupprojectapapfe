@@ -19,12 +19,12 @@ docker-build-push:
     - rsync -avz --delete --exclude=node_modules --exclude=.git . $EC2_USER@$EC2_HOST:~/app/
     - ssh $EC2_USER@$EC2_HOST "
         cd ~/app &&
-        sudo docker build --build-arg VITE_API_URL=$VITE_API_URL -t $DOCKER_IMAGE_NAME:$IMAGE_TAG . &&
+        sudo docker build --build-arg VITE_API_URL=$VITE_API_URL --build-arg VITE_SSO_AUTH_URL=$VITE_SSO_AUTH_URL --build-arg VITE_BILLING_SERVICE_URL=$VITE_BILLING_SERVICE_URL -t $DOCKER_IMAGE_NAME:$IMAGE_TAG . &&
         echo '$DOCKER_PASSWORD' | sudo docker login -u '$DOCKER_USERNAME' --password-stdin &&
         sudo docker push $DOCKER_IMAGE_NAME:$IMAGE_TAG
       "
   only:
-    - feat/praktikum-9
+    - tugas-kelompok
 
 deploy:
   stage: deploy
@@ -52,4 +52,4 @@ deploy:
         sudo docker container prune -f
       "
   only:
-    - feat/praktikum-9
+    - tugas-kelompok
